@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LeadFlow CRM — Small Business Lead Pipeline</title>
+<meta name="description" content="LeadFlow CRM: a free, no-server lead pipeline dashboard for small businesses and agencies. Kanban board, lead scoring, follow-up queue, message templates and CSV export — pure HTML, CSS and JavaScript.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-8"/><path d="M21 19H3"/></svg>
+      </span>
+      <span>LeadFlow <strong>CRM</strong></span>
+    </a>
+    <nav class="topbar-actions">
+      <button type="button" class="btn btn-ghost" id="exportBtn">Export CSV</button>
+      <button type="button" class="btn btn-ghost" id="resetBtn">Reset demo</button>
+      <button type="button" class="btn btn-primary" id="addLeadBtn">+ Add lead</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Pipeline dashboard · No server · Your data stays in your browser</p>
+      <h1>Every lead, every follow-up,<br>one clear pipeline.</h1>
+      <p class="lede">LeadFlow scores each enquiry by pain, urgency and budget fit, shows
+      exactly who needs a follow-up today, and drafts the message for you — so no
+      good lead ever goes cold in a spreadsheet again.</p>
+    </div>
+    <div class="hero-score card">
+      <p class="hero-score-label">Pipeline health</p>
+      <p class="hero-score-value"><span id="healthScore">–</span><span class="hero-score-max">/100</span></p>
+      <div class="meter" aria-hidden="true"><span id="healthMeter"></span></div>
+      <p class="hero-score-note" id="healthNote">Calculating…</p>
+    </div>
+  </section>
+
+  <section class="stats" aria-label="Pipeline statistics">
+    <article class="card stat">
+      <p class="stat-label">Open pipeline</p>
+      <p class="stat-value" id="statPipeline">–</p>
+      <p class="stat-note" id="statPipelineNote">–</p>
+    </article>
+    <article class="card stat">
+      <p class="stat-label">Weighted forecast</p>
+      <p class="stat-value" id="statWeighted">–</p>
+      <p class="stat-note">Value × stage probability</p>
+    </article>
+    <article class="card stat">
+      <p class="stat-label">Won</p>
+      <p class="stat-value" id="statWon">–</p>
+      <p class="stat-note" id="statWonNote">–</p>
+    </article>
+    <article class="card stat stat-alert">
+      <p class="stat-label">Follow-ups due</p>
+      <p class="stat-value" id="statDue">–</p>
+      <p class="stat-note" id="statDueNote">–</p>
+    </article>
+    <article class="card stat">
+      <p class="stat-label">Hot leads</p>
+      <p class="stat-value" id="statHot">–</p>
+      <p class="stat-note">Score 80+ and still open</p>
+    </article>
+    <article class="card stat">
+      <p class="stat-label">Win rate</p>
+      <p class="stat-value" id="statWinRate">–</p>
+      <p class="stat-note" id="statWinRateNote">–</p>
+    </article>
+  </section>
+
+  <section class="card toolbar" aria-label="Filter leads">
+    <label class="field field-search">
+      <span>Search</span>
+      <input type="search" id="searchInput" autocomplete="off">
+    </label>
+    <label class="field">
+      <span>Niche</span>
+      <select id="nicheFilter"></select>
+    </label>
+    <label class="field">
+      <span>Priority</span>
+      <select id="priorityFilter">
+        <option value="all">All priorities</option>
+        <option value="hot">Hot (80+)</option>
+        <option value="warm">Warm (60–79)</option>
+        <option value="cold">Cold (under 60)</option>
+        <option value="due">Follow-up due</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Sort by</span>
+      <select id="sortSelect">
+        <option value="score">Lead score</option>
+        <option value="value">Deal value</option>
+        <option value="followUp">Follow-up date</option>
+        <option value="newest">Newest first</option>
+        <option value="name">Business name</option>
+      </select>
+    </label>
+    <div class="view-toggle" role="group" aria-label="View mode">
+      <button type="button" class="btn btn-toggle is-active" id="boardViewBtn">Board</button>
+      <button type="button" class="btn btn-toggle" id="listViewBtn">List</button>
+    </div>
+    <p class="toolbar-count" id="resultCount"></p>
+  </section>
+
+  <div class="layout">
+    <section class="main-col">
+      <div id="board" class="board" aria-label="Lead pipeline board"></div>
+
+      <div id="listView" class="card list-view" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>Business</th><th>Stage</th><th>Score</th>
+              <th class="num">Value</th><th>Follow-up</th><th>Source</th>
+            </tr>
+          </thead>
+          <tbody id="listBody"></tbody>
+        </table>
+        <p class="empty-note" id="listEmpty" hidden>No leads match these filters.</p>
+      </div>
+
+      <section class="card chart-card">
+        <div class="card-head">
+          <h2>Pipeline value by stage</h2>
+          <p>Open deals only — bar height is total deal value.</p>
+        </div>
+        <canvas id="stageChart" height="220" aria-label="Bar chart of pipeline value by stage"></canvas>
+      </section>
+    </section>
+
+    <aside class="side-col">
+      <section class="card" id="detailCard" aria-label="Selected lead"></section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Follow-up queue</h2>
+          <p>Overdue first, then due today, then upcoming.</p>
+        </div>
+        <ul class="queue" id="followUpQueue"></ul>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Where leads come from</h2>
+          <p id="sourceInsight"></p>
+        </div>
+        <ul class="source-list" id="sourceList"></ul>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Best niche right now</h2>
+          <p id="nicheInsight"></p>
+        </div>
+        <ul class="source-list" id="nicheList"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="footer">
+    <p>LeadFlow CRM — a FlowCraft Agency demo. Built with pure HTML, CSS and
+    JavaScript: no framework, no server, no tracking. Sample businesses are
+    fictional; your edits are saved only in this browser.</p>
+  </footer>
+</main>
+
+<div class="modal-backdrop" id="leadModal" hidden>
+  <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="leadModalTitle">
+    <div class="card-head modal-head">
+      <h2 id="leadModalTitle">Add lead</h2>
+      <button type="button" class="icon-btn" id="closeModalBtn" aria-label="Close">✕</button>
+    </div>
+    <form id="leadForm" novalidate>
+      <div class="form-grid">
+        <label class="field field-wide"><span>Business name *</span>
+          <input type="text" id="formName" required></label>
+        <label class="field"><span>Contact person *</span>
+          <input type="text" id="formContact" required></label>
+        <label class="field"><span>City</span>
+          <input type="text" id="formCity"></label>
+        <label class="field"><span>Niche</span>
+          <select id="formNiche"></select></label>
+        <label class="field"><span>Source</span>
+          <select id="formSource"></select></label>
+        <label class="field"><span>Stage</span>
+          <select id="formStage"></select></label>
+        <label class="field"><span>Deal value ($) *</span>
+          <input type="number" id="formValue" min="0" step="1" required></label>
+        <label class="field field-wide"><span>What they need</span>
+          <input type="text" id="formNeed"></label>
+        <label class="field"><span>Pain (1–10) · <output id="formPainOut">7</output></span>
+          <input type="range" id="formPain" min="1" max="10" value="7"></label>
+        <label class="field"><span>Urgency (1–10) · <output id="formUrgencyOut">7</output></span>
+          <input type="range" id="formUrgency" min="1" max="10" value="7"></label>
+        <label class="field"><span>Budget fit (1–10) · <output id="formBudgetOut">7</output></span>
+          <input type="range" id="formBudget" min="1" max="10" value="7"></label>
+        <label class="field"><span>Next follow-up</span>
+          <input type="date" id="formFollowUp"></label>
+        <label class="field field-wide"><span>Notes</span>
+          <textarea id="formNotes" rows="3"></textarea></label>
+      </div>
+      <p class="form-score">Lead score preview: <strong id="formScorePreview">70</strong>/100
+        <span class="pill" id="formPriorityPreview">Warm</span></p>
+      <p class="form-error" id="formError" role="alert" hidden></p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-danger" id="deleteLeadBtn" hidden>Delete lead</button>
+        <span class="form-actions-spacer"></span>
+        <button type="button" class="btn btn-ghost" id="cancelModalBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="saveLeadBtn">Save lead</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
